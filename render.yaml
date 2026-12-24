@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: dapcr-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      # Neon PostgreSQL connection string (postgresql://...?sslmode=require)
+      - key: DATABASE_URL
+        sync: false
+      # Neon Object Storage (S3-compatible bucket)
+      - key: S3_BUCKET_NAME
+        sync: false
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_REGION
+        value: us-east-1
+      # Authentication (generate a strong random secret in Render)
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_EXPIRE_MINUTES
+        value: "480"
+      # CORS — set to your exact Vercel frontend URL (no trailing slash)
+      - key: CORS_ORIGINS
+        sync: false
+      # Seed fictional demo dataset & demo accounts on empty DB
+      - key: SEED_SAMPLE_DATA
+        value: "true"
+      - key: SEED_DEMO_USERS
+        value: "true"
+      # Optional LLM Provider (leave as none unless configuring an API key)
+      - key: LLM_PROVIDER
+        value: "none"

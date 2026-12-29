@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import analysis, auth, dashboard, evidence, investigations, properties, reports
+from app.api import analysis, auth, dashboard, evidence, inspections, investigations, properties, reports
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.migrations import run_schema_upgrades
@@ -89,6 +89,7 @@ app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(dashboard.router, prefix=API_PREFIX)
 app.include_router(properties.router, prefix=API_PREFIX)
 app.include_router(investigations.router, prefix=API_PREFIX)
+app.include_router(inspections.router, prefix=API_PREFIX)
 app.include_router(evidence.router, prefix=API_PREFIX)
 app.include_router(analysis.router, prefix=API_PREFIX)
 app.include_router(reports.router, prefix=API_PREFIX)

@@ -11,6 +11,7 @@ import Dashboard from "./pages/Dashboard";
 import Properties from "./pages/Properties";
 import PropertyDetails from "./pages/PropertyDetails";
 import Investigations from "./pages/Investigations";
+import InspectionsPage from "./pages/InspectionsPage";
 import EvidenceRepository from "./pages/EvidenceRepository";
 import EvidenceUpload from "./pages/EvidenceUpload";
 import EvidenceAnalysis from "./pages/EvidenceAnalysis";
@@ -45,6 +46,7 @@ export default function App() {
               <Route path="/properties" element={<Properties />} />
               <Route path="/properties/:id" element={<PropertyDetails />} />
               <Route path="/investigations" element={<Investigations />} />
+              <Route path="/inspections" element={<InspectionsPage />} />
               <Route path="/evidence" element={<EvidenceRepository />} />
               <Route path="/evidence/upload" element={<EvidenceUpload />} />
               <Route path="/analysis" element={<EvidenceAnalysis />} />

@@ -82,7 +82,7 @@ export default function Layout() {
           label: "Field Inspections",
           items: [
             { to: "/dashboard", label: "Overview", icon: LayoutDashboard, end: true },
-            { to: "/investigations", label: "Assigned Inspections", icon: ClipboardList },
+            { to: "/inspections", label: "Assigned Inspections", icon: ClipboardList },
             { to: "/properties", label: "Assigned Properties", icon: Building2 },
             { to: "/evidence/upload", label: "Upload Inspection Evidence", icon: Upload },
             { to: "/evidence", label: "Evidence Submissions", icon: FolderOpen },

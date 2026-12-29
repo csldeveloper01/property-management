@@ -245,3 +245,38 @@ def assign_user_to_property(
     out.user_name = target.full_name
     out.user_role = target.role
     return out
+
+
+@router.delete("/properties/{property_id}/assignments/{user_id}", status_code=status.HTTP_200_OK)
+def remove_user_assignment(
+    property_id: int,
+    user_id: int,
+    admin: User = Depends(require_permission("properties:assign")),
+    db: Session = Depends(get_db),
+):
+    """Revoke a user's access to a property without deleting historical evidence or audit records."""
+    assignment = (
+        db.query(PropertyAssignment)
+        .filter(
+            PropertyAssignment.property_id == property_id,
+            PropertyAssignment.user_id == user_id,
+        )
+        .first()
+    )
+    if not assignment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found.")
+
+    target = db.query(User).filter(User.id == user_id).first()
+    db.delete(assignment)
+    log_audit(
+        db,
+        action="PROPERTY_USER_UNASSIGNED",
+        entity_type="property",
+        property_id=property_id,
+        entity_id=property_id,
+        user_id=admin.id,
+        user_email=admin.email,
+        message=f"Revoked property #{property_id} assignment for {target.email if target else f'user #{user_id}'}.",
+    )
+    db.commit()
+    return {"message": "Assignment revoked.", "property_id": property_id, "user_id": user_id}

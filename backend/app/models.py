@@ -329,6 +329,31 @@ class ReviewRecord(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+class Inspection(Base):
+    """Persistent field inspection record with explicit, backend-enforced workflow states."""
+    __tablename__ = "inspections"
+
+    id = Column(Integer, primary_key=True, index=True)
+    inspection_code = Column(String(32), nullable=True, index=True)
+    property_id = Column(Integer, ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    investigation_id = Column(Integer, ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True, index=True)
+    inspector_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    assigned_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    title = Column(String(255), nullable=False)
+    instructions = Column(Text, nullable=True)
+    status = Column(String(40), nullable=False, default="ASSIGNED", index=True)
+    # ASSIGNED, IN_PROGRESS, DRAFT, SUBMITTED, UNDER_REVIEW, REVISION_REQUIRED, ACCEPTED, COMPLETED
+    inspection_date = Column(String(50), nullable=True)
+    checklist = Column(JSON, nullable=True, default=list)  # [{item, checked, note}]
+    observations = Column(Text, nullable=True)
+    review_feedback = Column(Text, nullable=True)
+    reviewed_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    submitted_at = Column(DateTime(timezone=True), nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 

@@ -52,8 +52,20 @@ export const fetchPropertyAssignments = (propertyId) =>
   api.get(`/properties/${propertyId}/assignments`).then((r) => r.data);
 export const assignUserToProperty = (propertyId, data) =>
   api.post(`/properties/${propertyId}/assignments`, data).then((r) => r.data);
+export const removeUserAssignment = (propertyId, userId) =>
+  api.delete(`/properties/${propertyId}/assignments/${userId}`).then((r) => r.data);
 export const fetchAuditLogs = (limit = 50) =>
   api.get("/dashboard/audit-logs", { params: { limit } }).then((r) => r.data);
+
+// Inspections (field inspection state machine)
+export const fetchInspections = (params = {}) =>
+  api.get("/inspections", { params }).then((r) => r.data);
+export const createInspection = (data) => api.post("/inspections", data).then((r) => r.data);
+export const saveInspectionDraft = (id, data) =>
+  api.put(`/inspections/${id}/draft`, data).then((r) => r.data);
+export const submitInspection = (id) => api.post(`/inspections/${id}/submit`).then((r) => r.data);
+export const reviewInspection = (id, data) =>
+  api.post(`/inspections/${id}/review`, data).then((r) => r.data);
 
 // Dashboard & System
 export const fetchDashboardSummary = () => api.get("/dashboard/summary").then((r) => r.data);

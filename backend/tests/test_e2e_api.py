@@ -58,7 +58,7 @@ def test_full_end_to_end_authenticated_workflow():
 
         props = client.get("/api/v1/properties", headers=headers).json()
         assert any("Greenwood Residency" in p["name"] for p in props)
-        seed_prop_id = props[0]["id"]
+        seed_prop_id = next(p["id"] for p in props if "Greenwood Residency" in p["name"])
 
         # Seeded unknown date remains null
         seed_tl = client.get(f"/api/v1/properties/{seed_prop_id}/timeline", headers=headers).json()

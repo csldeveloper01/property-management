@@ -376,6 +376,54 @@ class ReportOut(BaseModel):
     generated_at: datetime
 
 
+# -------------------- Inspection Schemas --------------------
+
+class InspectionCreate(BaseModel):
+    property_id: int
+    investigation_id: Optional[int] = None
+    inspector_id: int
+    title: str = Field(..., min_length=3, max_length=255)
+    instructions: Optional[str] = None
+    inspection_date: Optional[str] = None
+    checklist: Optional[List[Dict[str, Any]]] = None
+
+
+class InspectionDraftUpdate(BaseModel):
+    inspection_date: Optional[str] = None
+    observations: Optional[str] = None
+    checklist: Optional[List[Dict[str, Any]]] = None
+    status: Optional[str] = Field(None, pattern="^(IN_PROGRESS|DRAFT)$")
+
+
+class InspectionReviewAction(BaseModel):
+    decision: str = Field(..., pattern="^(UNDER_REVIEW|REVISION_REQUIRED|ACCEPTED|COMPLETED)$")
+    review_feedback: Optional[str] = None
+
+
+class InspectionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    inspection_code: Optional[str] = None
+    property_id: int
+    investigation_id: Optional[int] = None
+    inspector_id: int
+    inspector_email: Optional[str] = None
+    inspector_name: Optional[str] = None
+    property_name: Optional[str] = None
+    title: str
+    instructions: Optional[str] = None
+    status: str
+    inspection_date: Optional[str] = None
+    checklist: Optional[List[Dict[str, Any]]] = None
+    observations: Optional[str] = None
+    review_feedback: Optional[str] = None
+    submitted_at: Optional[datetime] = None
+    reviewed_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+
+
 # -------------------- Dashboard & Audit Schemas --------------------
 
 class AuditLogOut(BaseModel):

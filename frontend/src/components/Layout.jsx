@@ -52,11 +52,79 @@ export default function Layout() {
   const location = useLocation();
 
   const navGroups = useMemo(() => {
+    const role = user?.role || "TENANT";
+
+    if (role === "TENANT") {
+      return [
+        {
+          label: "Tenant Portal",
+          items: [
+            { to: "/dashboard", label: "Overview", icon: LayoutDashboard, end: true },
+            { to: "/properties", label: "My Property", icon: Building2 },
+            { to: "/investigations", label: "My Investigations", icon: ClipboardList },
+            { to: "/evidence/upload", label: "Report a Condition", icon: Upload },
+            { to: "/evidence", label: "My Submissions", icon: FolderOpen },
+          ],
+        },
+        {
+          label: "Updates",
+          items: [
+            { to: "/timeline", label: "Investigation Updates", icon: Clock },
+            { to: "/reports", label: "Authorised Reports", icon: FileText },
+          ],
+        },
+      ];
+    }
+
+    if (role === "INSPECTOR") {
+      return [
+        {
+          label: "Field Inspections",
+          items: [
+            { to: "/dashboard", label: "Overview", icon: LayoutDashboard, end: true },
+            { to: "/investigations", label: "Assigned Inspections", icon: ClipboardList },
+            { to: "/properties", label: "Assigned Properties", icon: Building2 },
+            { to: "/evidence/upload", label: "Upload Inspection Evidence", icon: Upload },
+            { to: "/evidence", label: "Evidence Submissions", icon: FolderOpen },
+          ],
+        },
+        {
+          label: "Findings",
+          items: [
+            { to: "/timeline", label: "Condition Timeline", icon: Clock },
+            { to: "/reports", label: "My Reports", icon: FileText },
+          ],
+        },
+      ];
+    }
+
+    if (role === "PROPERTY_OWNER") {
+      return [
+        {
+          label: "Owner Portfolio",
+          items: [
+            { to: "/dashboard", label: "Overview", icon: LayoutDashboard, end: true },
+            { to: "/properties", label: "My Properties", icon: Building2 },
+            { to: "/investigations", label: "Investigations", icon: ClipboardList },
+            { to: "/evidence", label: "Evidence", icon: FolderOpen },
+            { to: "/evidence/upload", label: "Submit Evidence", icon: Upload },
+          ],
+        },
+        {
+          label: "Oversight",
+          items: [
+            { to: "/timeline", label: "Condition Timeline", icon: Clock },
+            { to: "/reports", label: "Reports", icon: FileText },
+          ],
+        },
+      ];
+    }
+
     const groups = [
       {
         label: "Workspace",
         items: [
-          { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, end: true },
+          { to: "/dashboard", label: "Overview", icon: LayoutDashboard, end: true },
           { to: "/properties", label: "Properties", icon: Building2 },
           { to: "/investigations", label: "Investigations", icon: ClipboardList },
         ],
@@ -80,31 +148,27 @@ export default function Layout() {
       },
       {
         label: "Reports",
-        items: [
-          { to: "/reports", label: "Investigation Reports", icon: FileText },
-        ],
+        items: [{ to: "/reports", label: "Dispute Reports", icon: FileText }],
       },
     ];
 
     if (isAdmin) {
       groups.push({
         label: "Administration",
-        items: [
-          { to: "/admin/users", label: "User Management", icon: Users },
-        ],
+        items: [{ to: "/admin/users", label: "Users & Assignments", icon: Users }],
       });
     }
 
     groups.push({
       label: "System",
       items: [
-        { to: "/activity", label: "Activity Logs", icon: Activity },
+        { to: "/activity", label: "Audit Logs", icon: Activity },
         { to: "/settings", label: "Settings & Health", icon: Settings },
       ],
     });
 
     return groups;
-  }, [isAdmin]);
+  }, [isAdmin, user?.role]);
 
   const currentTitle = useMemo(() => {
     if (location.pathname.startsWith("/properties/")) return "Property Details";

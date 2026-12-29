@@ -47,22 +47,25 @@ def _safe_xml(text: Any) -> str:
     )
 
 
-def build_report_snapshot(db: Session, prop: Property) -> Dict[str, Any]:
-    evidence_rows: List[Evidence] = (
-        db.query(Evidence).filter(Evidence.property_id == prop.id).order_by(Evidence.id.asc()).all()
-    )
-    claim_rows: List[ConditionClaim] = (
-        db.query(ConditionClaim).filter(ConditionClaim.property_id == prop.id).order_by(ConditionClaim.id.asc()).all()
-    )
-    event_rows: List[ConditionEvent] = (
-        db.query(ConditionEvent).filter(ConditionEvent.property_id == prop.id).order_by(ConditionEvent.id.asc()).all()
-    )
-    contra_rows: List[Contradiction] = (
-        db.query(Contradiction).filter(Contradiction.property_id == prop.id).order_by(Contradiction.id.asc()).all()
-    )
-    rec_rows: List[Recommendation] = (
-        db.query(Recommendation).filter(Recommendation.property_id == prop.id).order_by(Recommendation.id.asc()).all()
-    )
+def build_report_snapshot(db: Session, prop: Property, investigation_id: int | None = None) -> Dict[str, Any]:
+    ev_q = db.query(Evidence).filter(Evidence.property_id == prop.id)
+    cl_q = db.query(ConditionClaim).filter(ConditionClaim.property_id == prop.id)
+    evt_q = db.query(ConditionEvent).filter(ConditionEvent.property_id == prop.id)
+    ct_q = db.query(Contradiction).filter(Contradiction.property_id == prop.id)
+    rec_q = db.query(Recommendation).filter(Recommendation.property_id == prop.id)
+
+    if investigation_id is not None:
+        ev_q = ev_q.filter(Evidence.investigation_id == investigation_id)
+        cl_q = cl_q.filter(ConditionClaim.investigation_id == investigation_id)
+        evt_q = evt_q.filter(ConditionEvent.investigation_id == investigation_id)
+        ct_q = ct_q.filter(Contradiction.investigation_id == investigation_id)
+        rec_q = rec_q.filter(Recommendation.investigation_id == investigation_id)
+
+    evidence_rows: List[Evidence] = ev_q.order_by(Evidence.id.asc()).all()
+    claim_rows: List[ConditionClaim] = cl_q.order_by(ConditionClaim.id.asc()).all()
+    event_rows: List[ConditionEvent] = evt_q.order_by(ConditionEvent.id.asc()).all()
+    contra_rows: List[Contradiction] = ct_q.order_by(Contradiction.id.asc()).all()
+    rec_rows: List[Recommendation] = rec_q.order_by(Recommendation.id.asc()).all()
 
     ev_code_by_id = {e.id: (e.evidence_code or f"E{e.id:03d}") for e in evidence_rows}
 
@@ -493,14 +496,22 @@ def render_report_pdf(snapshot: Dict[str, Any], report_code: str, title: str, ou
     doc.build(story)
 
 
-def generate_dispute_report(db: Session, prop: Property, custom_title: str | None = None) -> DisputeReport:
-    # Ensure analysis reflects latest evidence/claims
-    existing_events = db.query(ConditionEvent).filter(ConditionEvent.property_id == prop.id).count()
-    existing_claims = db.query(ConditionClaim).filter(ConditionClaim.property_id == prop.id).count()
-    if existing_events == 0 and existing_claims > 0:
-        execute_property_analysis(db, prop)
+def generate_dispute_report(
+    db: Session,
+    prop: Property,
+    custom_title: str | None = None,
+    investigation_id: int | None = None,
+) -> DisputeReport:
+    # Ensure analysis reflects latest evidence/claims within scope
+    ev_cnt_q = db.query(ConditionEvent).filter(ConditionEvent.property_id == prop.id)
+    cl_cnt_q = db.query(ConditionClaim).filter(ConditionClaim.property_id == prop.id)
+    if investigation_id is not None:
+        ev_cnt_q = ev_cnt_q.filter(ConditionEvent.investigation_id == investigation_id)
+        cl_cnt_q = cl_cnt_q.filter(ConditionClaim.investigation_id == investigation_id)
+    if ev_cnt_q.count() == 0 and cl_cnt_q.count() > 0:
+        execute_property_analysis(db, prop, investigation_id=investigation_id)
 
-    snapshot = build_report_snapshot(db, prop)
+    snapshot = build_report_snapshot(db, prop, investigation_id=investigation_id)
     report_count = db.query(DisputeReport).filter(DisputeReport.property_id == prop.id).count()
     report_code = f"REP-{prop.id:02d}-{report_count + 1:03d}"
     title = custom_title.strip() if custom_title and custom_title.strip() else f"Dispute Evidence Report — {prop.name}"
@@ -522,6 +533,7 @@ def generate_dispute_report(db: Session, prop: Property, custom_title: str | Non
     report = DisputeReport(
         report_code=report_code,
         property_id=prop.id,
+        investigation_id=investigation_id,
         title=title,
         summary_text=snapshot["investigation_summary"]["summary_text"],
         report_snapshot=snapshot,
@@ -536,6 +548,7 @@ def generate_dispute_report(db: Session, prop: Property, custom_title: str | Non
         action="REPORT_GENERATED",
         entity_type="report",
         property_id=prop.id,
+        investigation_id=investigation_id,
         entity_id=report.id,
         message=f"Generated dispute report {report_code} for '{prop.name}'.",
     )

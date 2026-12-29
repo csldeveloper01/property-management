@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -38,6 +38,7 @@ def list_all_reports(
 @router.get("/properties/{property_id}/reports", response_model=List[ReportOut])
 def list_property_reports(
     property_id: int,
+    investigation_id: Optional[int] = Query(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -45,18 +46,17 @@ def list_property_reports(
     prop = db.query(Property).filter(Property.id == property_id).first()
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found.")
-    return (
-        db.query(DisputeReport)
-        .filter(DisputeReport.property_id == property_id)
-        .order_by(DisputeReport.generated_at.desc())
-        .all()
-    )
+    q = db.query(DisputeReport).filter(DisputeReport.property_id == property_id)
+    if investigation_id is not None:
+        q = q.filter(DisputeReport.investigation_id == investigation_id)
+    return q.order_by(DisputeReport.generated_at.desc()).all()
 
 
 @router.post("/properties/{property_id}/reports", response_model=ReportOut, status_code=status.HTTP_201_CREATED)
 def create_report(
     property_id: int,
     payload: Optional[ReportCreate] = None,
+    investigation_id: Optional[int] = Query(None),
     user: User = Depends(require_permission("reports:generate")),
     db: Session = Depends(get_db),
 ):
@@ -64,8 +64,20 @@ def create_report(
     prop = db.query(Property).filter(Property.id == property_id).first()
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found.")
+    if investigation_id is not None:
+        from app.models import Investigation
+        inv = (
+            db.query(Investigation)
+            .filter(Investigation.id == investigation_id, Investigation.property_id == property_id)
+            .first()
+        )
+        if not inv:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Specified investigation does not belong to this property.",
+            )
     custom_title = payload.title if payload else None
-    return generate_dispute_report(db, prop, custom_title=custom_title)
+    return generate_dispute_report(db, prop, custom_title=custom_title, investigation_id=investigation_id)
 
 
 @router.get("/reports/{report_id}", response_model=ReportOut)

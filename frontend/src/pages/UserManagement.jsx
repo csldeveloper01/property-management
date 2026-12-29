@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { Shield, Users } from "lucide-react";
-import { fetchAdminUsers, getErrorMessage, updateAdminUser } from "../api/client";
+import { Link2, Shield, Users } from "lucide-react";
+import {
+  assignUserToProperty,
+  fetchAdminUsers,
+  fetchProperties,
+  getErrorMessage,
+  updateAdminUser,
+} from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import Modal from "../components/Modal";
 import { EmptyState, ErrorBanner, LoadingState, SuccessBanner } from "../components/States";
 
 const ROLES = ["ADMINISTRATOR", "REVIEWER", "PROPERTY_OWNER", "INSPECTOR", "TENANT"];
@@ -9,14 +16,23 @@ const ROLES = ["ADMINISTRATOR", "REVIEWER", "PROPERTY_OWNER", "INSPECTOR", "TENA
 export default function UserManagement() {
   const { isAdmin } = useAuth();
   const [users, setUsers] = useState([]);
+  const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const [assignModalUser, setAssignModalUser] = useState(null);
+  const [selectedPropId, setSelectedPropId] = useState("");
+  const [assigning, setAssigning] = useState(false);
+
   const load = () => {
     setLoading(true);
-    fetchAdminUsers()
-      .then(setUsers)
+    Promise.all([fetchAdminUsers(), fetchProperties().catch(() => [])])
+      .then(([uList, pList]) => {
+        setUsers(uList);
+        setProperties(pList);
+        if (pList.length > 0 && !selectedPropId) setSelectedPropId(String(pList[0].id));
+      })
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false));
   };
@@ -48,6 +64,26 @@ export default function UserManagement() {
     }
   };
 
+  const handleAssignSubmit = async (e) => {
+    e.preventDefault();
+    if (!assignModalUser || !selectedPropId) return;
+    setAssigning(true);
+    setError("");
+    try {
+      await assignUserToProperty(Number(selectedPropId), {
+        user_id: assignModalUser.id,
+        assignment_role: assignModalUser.role,
+      });
+      const propName = properties.find((p) => String(p.id) === String(selectedPropId))?.name || `Property #${selectedPropId}`;
+      setSuccess(`Assigned ${assignModalUser.email} (${assignModalUser.role}) to "${propName}". Changes are immediately active on their dashboard.`);
+      setAssignModalUser(null);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setAssigning(false);
+    }
+  };
+
   if (!isAdmin) {
     return <ErrorBanner message="Administrator permissions are required to access User Management." />;
   }
@@ -55,9 +91,9 @@ export default function UserManagement() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold">User Management</h1>
+        <h1 className="text-xl font-semibold">User Management & Property Assignments</h1>
         <p className="text-sm text-muted">
-          Manage platform accounts, RBAC role assignments, and activation status. Changes persist immediately in the database.
+          Manage platform accounts, RBAC role assignments, activation status, and property-level access grants.
         </p>
       </div>
 
@@ -79,7 +115,7 @@ export default function UserManagement() {
                   <th className="py-3 px-4">Role</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Last Login</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#334155]">
@@ -117,7 +153,18 @@ export default function UserManagement() {
                     <td className="py-3 px-4 text-xs text-muted">
                       {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "Never"}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-4 text-right space-x-2">
+                      <button
+                        onClick={() => {
+                          setAssignModalUser(u);
+                          if (properties.length > 0 && !selectedPropId) setSelectedPropId(String(properties[0].id));
+                        }}
+                        disabled={properties.length === 0 || u.role === "ADMINISTRATOR"}
+                        className="btn-secondary !px-2.5 !py-1 !text-xs"
+                        title={u.role === "ADMINISTRATOR" ? "Admins already have access to all properties" : "Assign user to a property"}
+                      >
+                        <Link2 className="w-3.5 h-3.5" /> Assign
+                      </button>
                       <button
                         onClick={() => handleToggleActive(u)}
                         className="btn-secondary !px-2.5 !py-1 !text-xs"
@@ -132,6 +179,37 @@ export default function UserManagement() {
           </div>
         </div>
       )}
+
+      <Modal
+        open={Boolean(assignModalUser)}
+        title={assignModalUser ? `Assign ${assignModalUser.full_name} to Property` : ""}
+        onClose={() => setAssignModalUser(null)}
+      >
+        <form onSubmit={handleAssignSubmit} className="space-y-4">
+          <p className="text-xs text-muted">
+            Assigning <strong>{assignModalUser?.email}</strong> ({assignModalUser?.role?.replace(/_/g, " ")}) grants immediate backend access to the selected property and its investigations.
+          </p>
+          <div>
+            <label className="label">Property *</label>
+            <select
+              required
+              className="input"
+              value={selectedPropId}
+              onChange={(e) => setSelectedPropId(e.target.value)}
+            >
+              {properties.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setAssignModalUser(null)} className="btn-secondary">Cancel</button>
+            <button type="submit" disabled={assigning} className="btn-primary">
+              {assigning ? "Assigning..." : "Save Assignment"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -131,3 +131,24 @@ def test_multi_investigation_strict_isolation():
 
         # Verify cross-property query with inv_a is rejected (400)
         assert client.get(f"/api/v1/properties/{p2}/timeline?investigation_id={inv_a}", headers=h).status_code == 400
+
+        # Verify investigation-scoped Dispute Report contains ONLY Investigation A's records
+        rep_a = client.post(
+            f"/api/v1/properties/{p1}/reports?investigation_id={inv_a}",
+            headers=h,
+            json={"title": "Investigation A Report"},
+        )
+        assert rep_a.status_code == 201
+        snap_a = rep_a.json()["report_snapshot"]
+        assert snap_a["investigation_summary"]["total_evidence"] == 2
+        assert all(e["location"] == "Bedroom wall" for e in snap_a["reconstructed_timeline"])
+
+        rep_b = client.post(
+            f"/api/v1/properties/{p1}/reports?investigation_id={inv_b}",
+            headers=h,
+            json={"title": "Investigation B Report"},
+        )
+        assert rep_b.status_code == 201
+        snap_b = rep_b.json()["report_snapshot"]
+        assert snap_b["investigation_summary"]["total_evidence"] == 1
+        assert snap_b["reconstructed_timeline"][0]["location"] == "Kitchen sink"

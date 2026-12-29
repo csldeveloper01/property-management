@@ -1,6 +1,6 @@
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -100,19 +100,42 @@ def create_investigation(
 @router.get("/properties/{property_id}/graph", response_model=GraphPayload)
 def get_relationship_graph(
     property_id: int,
+    investigation_id: Optional[int] = Query(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """
     Build a grounded, non-arbitrary relationship graph from actual DB records:
     Evidence, Claims, Condition Events, Locations, Stakeholders, and Maintenance items.
+    Optionally scoped strictly to a single investigation_id.
     """
     assert_property_access(db, user, property_id)
 
-    evidence_rows = db.query(Evidence).filter(Evidence.property_id == property_id).all()
-    claim_rows = db.query(ConditionClaim).filter(ConditionClaim.property_id == property_id).all()
-    event_rows = db.query(ConditionEvent).filter(ConditionEvent.property_id == property_id).all()
-    rel_rows = db.query(EvidenceRelationship).filter(EvidenceRelationship.property_id == property_id).all()
+    ev_q = db.query(Evidence).filter(Evidence.property_id == property_id)
+    cl_q = db.query(ConditionClaim).filter(ConditionClaim.property_id == property_id)
+    evt_q = db.query(ConditionEvent).filter(ConditionEvent.property_id == property_id)
+    rel_q = db.query(EvidenceRelationship).filter(EvidenceRelationship.property_id == property_id)
+
+    if investigation_id is not None:
+        inv = (
+            db.query(Investigation)
+            .filter(Investigation.id == investigation_id, Investigation.property_id == property_id)
+            .first()
+        )
+        if not inv:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Specified investigation does not belong to this property.",
+            )
+        ev_q = ev_q.filter(Evidence.investigation_id == investigation_id)
+        cl_q = cl_q.filter(ConditionClaim.investigation_id == investigation_id)
+        evt_q = evt_q.filter(ConditionEvent.investigation_id == investigation_id)
+        rel_q = rel_q.filter(EvidenceRelationship.investigation_id == investigation_id)
+
+    evidence_rows = ev_q.all()
+    claim_rows = cl_q.all()
+    event_rows = evt_q.all()
+    rel_rows = rel_q.all()
 
     nodes = []
     edges = []

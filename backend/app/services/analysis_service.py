@@ -21,6 +21,7 @@ def log_audit(
     entity_type: str,
     message: str,
     property_id: int | None = None,
+    investigation_id: int | None = None,
     entity_id: int | None = None,
     user_id: int | None = None,
     user_email: str | None = None,
@@ -28,6 +29,7 @@ def log_audit(
 ) -> AuditLog:
     entry = AuditLog(
         property_id=property_id,
+        investigation_id=investigation_id,
         user_id=user_id,
         user_email=user_email,
         action=action,
@@ -43,25 +45,23 @@ def log_audit(
 def execute_property_analysis(
     db: Session,
     prop: Property,
+    investigation_id: int | None = None,
     user_id: int | None = None,
     user_email: str | None = None,
 ) -> Dict[str, Any]:
     """
-    Load real evidence & claim records for a property from SQLite,
-    execute the pure DAPCR engine, and persist updated analysis records.
+    Load real evidence & claim records for a property (or strictly a single investigation)
+    from the database, execute the pure DAPCR engine, and persist updated analysis records
+    atomically within a single transaction.
     """
-    evidence_rows: List[Evidence] = (
-        db.query(Evidence)
-        .filter(Evidence.property_id == prop.id)
-        .order_by(Evidence.id.asc())
-        .all()
-    )
-    claim_rows: List[ConditionClaim] = (
-        db.query(ConditionClaim)
-        .filter(ConditionClaim.property_id == prop.id)
-        .order_by(ConditionClaim.id.asc())
-        .all()
-    )
+    ev_q = db.query(Evidence).filter(Evidence.property_id == prop.id)
+    cl_q = db.query(ConditionClaim).filter(ConditionClaim.property_id == prop.id)
+    if investigation_id is not None:
+        ev_q = ev_q.filter(Evidence.investigation_id == investigation_id)
+        cl_q = cl_q.filter(ConditionClaim.investigation_id == investigation_id)
+
+    evidence_rows: List[Evidence] = ev_q.order_by(Evidence.id.asc()).all()
+    claim_rows: List[ConditionClaim] = cl_q.order_by(ConditionClaim.id.asc()).all()
 
     ev_inputs: List[EvidenceRecord] = []
     for ev in evidence_rows:
@@ -107,107 +107,134 @@ def execute_property_analysis(
 
     result = run_dapcr_analysis(ev_inputs, claim_inputs)
 
-    db.query(ConditionEvent).filter(ConditionEvent.property_id == prop.id).delete(synchronize_session=False)
-    db.query(EvidenceRelationship).filter(EvidenceRelationship.property_id == prop.id).delete(synchronize_session=False)
-    db.query(Contradiction).filter(Contradiction.property_id == prop.id).delete(synchronize_session=False)
-    db.query(Recommendation).filter(Recommendation.property_id == prop.id).delete(synchronize_session=False)
-    db.flush()
+    # Scoped delete inside transaction so other investigations are NEVER affected
+    ev_del = db.query(ConditionEvent).filter(ConditionEvent.property_id == prop.id)
+    rel_del = db.query(EvidenceRelationship).filter(EvidenceRelationship.property_id == prop.id)
+    ct_del = db.query(Contradiction).filter(Contradiction.property_id == prop.id)
+    rec_del = db.query(Recommendation).filter(Recommendation.property_id == prop.id)
+    if investigation_id is not None:
+        ev_del = ev_del.filter(ConditionEvent.investigation_id == investigation_id)
+        rel_del = rel_del.filter(EvidenceRelationship.investigation_id == investigation_id)
+        ct_del = ct_del.filter(Contradiction.investigation_id == investigation_id)
+        rec_del = rec_del.filter(Recommendation.investigation_id == investigation_id)
+    else:
+        # Property-level legacy run only replaces unassigned (investigation_id IS NULL) rows
+        ev_del = ev_del.filter(ConditionEvent.investigation_id.is_(None))
+        rel_del = rel_del.filter(EvidenceRelationship.investigation_id.is_(None))
+        ct_del = ct_del.filter(Contradiction.investigation_id.is_(None))
+        rec_del = rec_del.filter(Recommendation.investigation_id.is_(None))
 
-    created_events: List[ConditionEvent] = []
-    for e in result["events"]:
-        row = ConditionEvent(
-            event_code=e["event_code"],
+    try:
+        ev_del.delete(synchronize_session=False)
+        rel_del.delete(synchronize_session=False)
+        ct_del.delete(synchronize_session=False)
+        rec_del.delete(synchronize_session=False)
+        db.flush()
+
+        created_events: List[ConditionEvent] = []
+        for e in result["events"]:
+            row = ConditionEvent(
+                event_code=e["event_code"],
+                property_id=prop.id,
+                investigation_id=investigation_id,
+                title=e["title"],
+                description=e["description"],
+                location=e["location"],
+                condition_type=e["condition_type"],
+                event_date=e["event_date"],
+                date_label=e["date_label"],
+                is_date_unknown=e["is_date_unknown"],
+                status=e["status"],
+                uncertainty_level=e["uncertainty_level"],
+                uncertainty_explanation=e["uncertainty_explanation"],
+                uncertainty_factors=e["uncertainty_factors"],
+                supporting_evidence_ids=e["supporting_evidence_ids"],
+                contradicting_evidence_ids=e["contradicting_evidence_ids"],
+                related_claim_ids=e["related_claim_ids"],
+                explanation=e["explanation"],
+                human_review_status="PENDING_REVIEW",
+            )
+            db.add(row)
+            created_events.append(row)
+
+        created_rels: List[EvidenceRelationship] = []
+        for r in result["relationships"]:
+            row = EvidenceRelationship(
+                property_id=prop.id,
+                investigation_id=investigation_id,
+                source_type=r["source_type"],
+                source_id=r["source_id"],
+                target_type=r["target_type"],
+                target_id=r["target_id"],
+                relationship_type=r["relationship_type"],
+                explanation=r["explanation"],
+            )
+            db.add(row)
+            created_rels.append(row)
+
+        created_contras: List[Contradiction] = []
+        for ct in result["contradictions"]:
+            row = Contradiction(
+                contradiction_code=ct["contradiction_code"],
+                property_id=prop.id,
+                investigation_id=investigation_id,
+                category=ct["category"],
+                severity=ct["severity"],
+                title=ct["title"],
+                explanation=ct["explanation"],
+                claim_ids=ct["claim_ids"],
+                evidence_ids=ct["evidence_ids"],
+                location=ct["location"],
+                condition_type=ct["condition_type"],
+                resolution_status=ct["resolution_status"],
+                detection_rule=f"dapcr_rule:{ct['category'].lower()}",
+            )
+            db.add(row)
+            created_contras.append(row)
+
+        created_recs: List[Recommendation] = []
+        for rc in result["recommendations"]:
+            row = Recommendation(
+                recommendation_code=rc["recommendation_code"],
+                property_id=prop.id,
+                investigation_id=investigation_id,
+                suggested_evidence_type=rc["suggested_evidence_type"],
+                related_claim_ids=rc["related_claim_ids"],
+                related_event_code=rc["related_event_code"],
+                priority=rc["priority"],
+                reason=rc["reason"],
+                expected_relevance=rc["expected_relevance"],
+                status="OPEN",
+            )
+            db.add(row)
+            created_recs.append(row)
+
+        scope_label = f"investigation #{investigation_id}" if investigation_id is not None else f"property '{prop.name}'"
+        log_audit(
+            db,
+            action="DAPCR_ANALYSIS_COMPLETED",
+            entity_type="investigation" if investigation_id is not None else "property",
             property_id=prop.id,
-            title=e["title"],
-            description=e["description"],
-            location=e["location"],
-            condition_type=e["condition_type"],
-            event_date=e["event_date"],
-            date_label=e["date_label"],
-            is_date_unknown=e["is_date_unknown"],
-            status=e["status"],
-            uncertainty_level=e["uncertainty_level"],
-            uncertainty_explanation=e["uncertainty_explanation"],
-            uncertainty_factors=e["uncertainty_factors"],
-            supporting_evidence_ids=e["supporting_evidence_ids"],
-            contradicting_evidence_ids=e["contradicting_evidence_ids"],
-            related_claim_ids=e["related_claim_ids"],
-            explanation=e["explanation"],
-            human_review_status="PENDING_REVIEW",
+            investigation_id=investigation_id,
+            entity_id=investigation_id if investigation_id is not None else prop.id,
+            user_id=user_id,
+            user_email=user_email,
+            message=(
+                f"DAPCR analysis completed for {scope_label}: "
+                f"{len(created_events)} event(s), {len(created_contras)} contradiction(s), "
+                f"{len(created_rels)} relationship(s), {len(created_recs)} recommendation(s)."
+            ),
+            details={
+                "evidence_count": len(evidence_rows),
+                "claim_count": len(claim_rows),
+                "stages": len(result["stage_summary"]),
+            },
         )
-        db.add(row)
-        created_events.append(row)
 
-    created_rels: List[EvidenceRelationship] = []
-    for r in result["relationships"]:
-        row = EvidenceRelationship(
-            property_id=prop.id,
-            source_type=r["source_type"],
-            source_id=r["source_id"],
-            target_type=r["target_type"],
-            target_id=r["target_id"],
-            relationship_type=r["relationship_type"],
-            explanation=r["explanation"],
-        )
-        db.add(row)
-        created_rels.append(row)
-
-    created_contras: List[Contradiction] = []
-    for ct in result["contradictions"]:
-        row = Contradiction(
-            contradiction_code=ct["contradiction_code"],
-            property_id=prop.id,
-            category=ct["category"],
-            severity=ct["severity"],
-            title=ct["title"],
-            explanation=ct["explanation"],
-            claim_ids=ct["claim_ids"],
-            evidence_ids=ct["evidence_ids"],
-            location=ct["location"],
-            condition_type=ct["condition_type"],
-            resolution_status=ct["resolution_status"],
-            detection_rule=f"dapcr_rule:{ct['category'].lower()}",
-        )
-        db.add(row)
-        created_contras.append(row)
-
-    created_recs: List[Recommendation] = []
-    for rc in result["recommendations"]:
-        row = Recommendation(
-            recommendation_code=rc["recommendation_code"],
-            property_id=prop.id,
-            suggested_evidence_type=rc["suggested_evidence_type"],
-            related_claim_ids=rc["related_claim_ids"],
-            related_event_code=rc["related_event_code"],
-            priority=rc["priority"],
-            reason=rc["reason"],
-            expected_relevance=rc["expected_relevance"],
-            status="OPEN",
-        )
-        db.add(row)
-        created_recs.append(row)
-
-    log_audit(
-        db,
-        action="DAPCR_ANALYSIS_COMPLETED",
-        entity_type="property",
-        property_id=prop.id,
-        entity_id=prop.id,
-        user_id=user_id,
-        user_email=user_email,
-        message=(
-            f"DAPCR analysis completed for '{prop.name}': "
-            f"{len(created_events)} event(s), {len(created_contras)} contradiction(s), "
-            f"{len(created_rels)} relationship(s), {len(created_recs)} recommendation(s)."
-        ),
-        details={
-            "evidence_count": len(evidence_rows),
-            "claim_count": len(claim_rows),
-            "stages": len(result["stage_summary"]),
-        },
-    )
-
-    db.commit()
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
     for r in created_events:
         db.refresh(r)

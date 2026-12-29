@@ -39,7 +39,7 @@ services:
       - key: SEED_SAMPLE_DATA
         value: "true"
       - key: SEED_DEMO_USERS
-        value: "true"
+        value: "false"
       # Optional LLM Provider (leave as none unless configuring an API key)
       - key: LLM_PROVIDER
         value: "none"

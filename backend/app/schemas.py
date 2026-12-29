@@ -186,6 +186,7 @@ class EvidenceReviewUpdate(BaseModel):
 
 class ClaimCreate(BaseModel):
     source_evidence_id: int
+    investigation_id: Optional[int] = None
     claimant: str = Field(..., min_length=2, max_length=100)
     location: str = Field(..., min_length=2, max_length=200)
     condition_type: str = Field(..., min_length=2, max_length=120)
@@ -211,6 +212,7 @@ class ClaimOut(BaseModel):
     id: int
     claim_code: Optional[str] = None
     property_id: int
+    investigation_id: Optional[int] = None
     source_evidence_id: int
     source_evidence_code: Optional[str] = None
     claimant: str

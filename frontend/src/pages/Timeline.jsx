@@ -23,6 +23,7 @@ export default function Timeline() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [properties, setProperties] = useState([]);
   const [selectedPropId, setSelectedPropId] = useState(searchParams.get("propertyId") || "");
+  const activeInvId = searchParams.get("investigationId") || "";
   const [events, setEvents] = useState([]);
   const [evidence, setEvidence] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -46,7 +47,10 @@ export default function Timeline() {
     }
     setLoading(true);
     try {
-      const [tl, ev] = await Promise.all([fetchTimeline(pid), fetchPropertyEvidence(pid)]);
+      const [tl, ev] = await Promise.all([
+        fetchTimeline(pid, activeInvId || undefined),
+        fetchPropertyEvidence(pid),
+      ]);
       setEvents(tl);
       setEvidence(ev);
     } catch (err) {
@@ -58,7 +62,9 @@ export default function Timeline() {
 
   useEffect(() => {
     if (selectedPropId) {
-      setSearchParams({ propertyId: selectedPropId }, { replace: true });
+      const params = { propertyId: selectedPropId };
+      if (activeInvId) params.investigationId = activeInvId;
+      setSearchParams(params, { replace: true });
       loadData(selectedPropId);
     }
   }, [selectedPropId]);
@@ -68,7 +74,7 @@ export default function Timeline() {
     setAnalyzing(true);
     setError("");
     try {
-      const res = await runAnalysis(selectedPropId);
+      const res = await runAnalysis(selectedPropId, activeInvId || undefined);
       setEvents(res.events || []);
       setSuccess(`Reconstructed ${res.events_count} timeline event(s).`);
     } catch (err) {

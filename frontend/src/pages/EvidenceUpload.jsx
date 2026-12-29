@@ -76,6 +76,8 @@ export default function EvidenceUpload() {
       if (dateLabel) formData.append("date_label", dateLabel);
       if (manualObservations) formData.append("manual_observations", manualObservations);
       if (tags) formData.append("tags", tags);
+      const urlInvId = searchParams.get("investigationId");
+      if (urlInvId) formData.append("investigation_id", urlInvId);
 
       const created = await uploadEvidence(propertyId, formData);
       if (autoExtract) {

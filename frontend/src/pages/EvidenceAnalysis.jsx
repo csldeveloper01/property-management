@@ -26,6 +26,7 @@ export default function EvidenceAnalysis() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [properties, setProperties] = useState([]);
   const [selectedPropId, setSelectedPropId] = useState(searchParams.get("propertyId") || "");
+  const activeInvId = searchParams.get("investigationId") || "";
 
   const [evidence, setEvidence] = useState([]);
   const [claims, setClaims] = useState([]);
@@ -77,13 +78,14 @@ export default function EvidenceAnalysis() {
     }
     setLoading(true);
     try {
+      const invIdParam = activeInvId || undefined;
       const [ev, cl, ct, rl, rc, gr] = await Promise.all([
-        fetchPropertyEvidence(pid),
-        fetchClaims(pid),
-        fetchContradictions(pid),
-        fetchRelationships(pid),
-        fetchRecommendations(pid),
-        fetchRelationshipGraph(pid).catch(() => ({ nodes: [], edges: [] })),
+        fetchPropertyEvidence(pid, invIdParam),
+        fetchClaims(pid, invIdParam),
+        fetchContradictions(pid, invIdParam),
+        fetchRelationships(pid, invIdParam),
+        fetchRecommendations(pid, invIdParam),
+        fetchRelationshipGraph(pid, invIdParam).catch(() => ({ nodes: [], edges: [] })),
       ]);
       setEvidence(ev);
       setClaims(cl);
@@ -103,7 +105,9 @@ export default function EvidenceAnalysis() {
 
   useEffect(() => {
     if (selectedPropId) {
-      setSearchParams({ propertyId: selectedPropId }, { replace: true });
+      const params = { propertyId: selectedPropId };
+      if (activeInvId) params.investigationId = activeInvId;
+      setSearchParams(params, { replace: true });
       loadData(selectedPropId);
     }
   }, [selectedPropId]);
@@ -114,7 +118,7 @@ export default function EvidenceAnalysis() {
     setError("");
     setSuccess("");
     try {
-      const res = await runAnalysis(selectedPropId);
+      const res = await runAnalysis(selectedPropId, activeInvId || undefined);
       setStages(res.stage_summary || []);
       setContradictions(res.contradictions || []);
       setRelationships(res.relationships || []);

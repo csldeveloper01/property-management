@@ -66,3 +66,16 @@ def run_schema_upgrades(engine: Engine) -> None:
     # Audit logs
     _add_column_if_missing(engine, "audit_logs", "user_id", "INTEGER")
     _add_column_if_missing(engine, "audit_logs", "user_email", "VARCHAR(255)")
+
+    # Investigation-level data isolation (additive, nullable for safe legacy reconciliation)
+    for tbl in (
+        "condition_claims",
+        "condition_events",
+        "evidence_relationships",
+        "contradictions",
+        "recommendations",
+        "dispute_reports",
+        "review_records",
+        "audit_logs",
+    ):
+        _add_column_if_missing(engine, tbl, "investigation_id", "INTEGER")

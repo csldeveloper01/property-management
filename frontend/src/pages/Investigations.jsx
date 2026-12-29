@@ -165,13 +165,13 @@ export default function Investigations() {
                       <td className="py-3 px-4 text-right">
                         <div className="inline-flex gap-2">
                           <Link
-                            to={`/properties/${inv.property_id}`}
+                            to={`/timeline?propertyId=${inv.property_id}&investigationId=${inv.id}`}
                             className="btn-secondary !px-2.5 !py-1 !text-xs"
                           >
-                            Overview
+                            Timeline
                           </Link>
                           <Link
-                            to={`/analysis?propertyId=${inv.property_id}`}
+                            to={`/analysis?propertyId=${inv.property_id}&investigationId=${inv.id}`}
                             className="btn-primary !px-2.5 !py-1 !text-xs"
                           >
                             Analyse

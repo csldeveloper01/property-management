@@ -176,6 +176,7 @@ class ConditionClaim(Base):
     id = Column(Integer, primary_key=True, index=True)
     claim_code = Column(String(32), nullable=True, index=True)
     property_id = Column(Integer, ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    investigation_id = Column(Integer, ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True, index=True)
     source_evidence_id = Column(Integer, ForeignKey("evidence.id", ondelete="CASCADE"), nullable=False, index=True)
     claimant = Column(String(100), nullable=False)
     location = Column(String(200), nullable=False, index=True)
@@ -205,6 +206,7 @@ class ConditionEvent(Base):
     id = Column(Integer, primary_key=True, index=True)
     event_code = Column(String(32), nullable=True, index=True)
     property_id = Column(Integer, ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    investigation_id = Column(Integer, ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True, index=True)
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=False)
     location = Column(String(200), nullable=False)
@@ -233,6 +235,7 @@ class EvidenceRelationship(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     property_id = Column(Integer, ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    investigation_id = Column(Integer, ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True, index=True)
     source_type = Column(String(50), nullable=False)  # evidence, claim
     source_id = Column(Integer, nullable=False)
     target_type = Column(String(50), nullable=True)  # evidence, claim, event
@@ -251,6 +254,7 @@ class Contradiction(Base):
     id = Column(Integer, primary_key=True, index=True)
     contradiction_code = Column(String(32), nullable=True, index=True)
     property_id = Column(Integer, ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    investigation_id = Column(Integer, ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True, index=True)
     category = Column(String(80), nullable=False, index=True)
     severity = Column(String(20), nullable=False, index=True)
     title = Column(String(255), nullable=False)
@@ -276,6 +280,7 @@ class Recommendation(Base):
     id = Column(Integer, primary_key=True, index=True)
     recommendation_code = Column(String(32), nullable=True, index=True)
     property_id = Column(Integer, ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    investigation_id = Column(Integer, ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True, index=True)
     suggested_evidence_type = Column(String(150), nullable=False)
     related_claim_ids = Column(JSON, nullable=True, default=list)
     related_event_code = Column(String(32), nullable=True)
@@ -295,6 +300,7 @@ class DisputeReport(Base):
     id = Column(Integer, primary_key=True, index=True)
     report_code = Column(String(32), nullable=True, index=True)
     property_id = Column(Integer, ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    investigation_id = Column(Integer, ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True, index=True)
     title = Column(String(255), nullable=False)
     summary_text = Column(Text, nullable=False)
     report_snapshot = Column(JSON, nullable=False)
@@ -311,6 +317,7 @@ class ReviewRecord(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     property_id = Column(Integer, ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    investigation_id = Column(Integer, ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True, index=True)
     entity_type = Column(String(50), nullable=False, index=True)  # evidence, extraction, claim, contradiction
     entity_id = Column(Integer, nullable=False, index=True)
     reviewer_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
@@ -327,6 +334,7 @@ class AuditLog(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     property_id = Column(Integer, ForeignKey("properties.id", ondelete="SET NULL"), nullable=True, index=True)
+    investigation_id = Column(Integer, ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     user_email = Column(String(255), nullable=True)
     action = Column(String(100), nullable=False, index=True)

@@ -35,6 +35,12 @@ export const getEvidenceFileUrl = (evidenceId) =>
 export const getReportDownloadUrl = (reportId) =>
   `${API_BASE_URL}/api/v1/reports/${reportId}/download${tokenQuery()}`;
 
+// Preferred authenticated Blob download helpers (avoid exposing JWTs in URLs)
+export const downloadEvidenceBlob = (evidenceId) =>
+  api.get(`/evidence/${evidenceId}/file`, { responseType: "blob" }).then((r) => r.data);
+export const downloadReportBlob = (reportId) =>
+  api.get(`/reports/${reportId}/download`, { responseType: "blob" }).then((r) => r.data);
+
 // Auth
 export const registerUser = (data) => api.post("/auth/register", data).then((r) => r.data);
 export const loginUser = (data) => api.post("/auth/login", data).then((r) => r.data);
@@ -68,15 +74,15 @@ export const fetchPropertyInvestigations = (propertyId) =>
   api.get(`/properties/${propertyId}/investigations`).then((r) => r.data);
 export const createInvestigation = (propertyId, data) =>
   api.post(`/properties/${propertyId}/investigations`, data).then((r) => r.data);
-export const fetchRelationshipGraph = (propertyId) =>
-  api.get(`/properties/${propertyId}/graph`).then((r) => r.data);
+export const fetchRelationshipGraph = (propertyId, investigationId) =>
+  api.get(`/properties/${propertyId}/graph`, investigationId ? { params: { investigation_id: investigationId } } : {}).then((r) => r.data);
 export const fetchPropertyReviews = (propertyId) =>
   api.get(`/properties/${propertyId}/reviews`).then((r) => r.data);
 
 // Evidence
 export const fetchAllEvidence = () => api.get("/evidence").then((r) => r.data);
-export const fetchPropertyEvidence = (propertyId) =>
-  api.get(`/properties/${propertyId}/evidence`).then((r) => r.data);
+export const fetchPropertyEvidence = (propertyId, investigationId) =>
+  api.get(`/properties/${propertyId}/evidence`, investigationId ? { params: { investigation_id: investigationId } } : {}).then((r) => r.data);
 export const fetchEvidence = (id) => api.get(`/evidence/${id}`).then((r) => r.data);
 export const uploadEvidence = (propertyId, formData) =>
   api
@@ -90,22 +96,28 @@ export const updateEvidenceObservations = (id, data) =>
 export const reviewEvidence = (id, data) =>
   api.post(`/evidence/${id}/review`, data).then((r) => r.data);
 
-// Claims & DAPCR Analysis
-export const fetchClaims = (propertyId) => api.get(`/properties/${propertyId}/claims`).then((r) => r.data);
+// Claims & DAPCR Analysis (optionally scoped strictly to an investigation_id)
+const invParams = (investigationId) =>
+  investigationId ? { params: { investigation_id: investigationId } } : {};
+
+export const fetchClaims = (propertyId, investigationId) =>
+  api.get(`/properties/${propertyId}/claims`, invParams(investigationId)).then((r) => r.data);
 export const createClaim = (propertyId, data) =>
   api.post(`/properties/${propertyId}/claims`, data).then((r) => r.data);
 export const reviewClaim = (claimId, data) =>
   api.put(`/claims/${claimId}/review`, data).then((r) => r.data);
-export const runAnalysis = (propertyId) => api.post(`/properties/${propertyId}/analyze`).then((r) => r.data);
-export const fetchContradictions = (propertyId) =>
-  api.get(`/properties/${propertyId}/contradictions`).then((r) => r.data);
+export const runAnalysis = (propertyId, investigationId) =>
+  api.post(`/properties/${propertyId}/analyze`, null, invParams(investigationId)).then((r) => r.data);
+export const fetchContradictions = (propertyId, investigationId) =>
+  api.get(`/properties/${propertyId}/contradictions`, invParams(investigationId)).then((r) => r.data);
 export const reviewContradiction = (id, data) =>
   api.put(`/contradictions/${id}/review`, data).then((r) => r.data);
-export const fetchTimeline = (propertyId) => api.get(`/properties/${propertyId}/timeline`).then((r) => r.data);
-export const fetchRelationships = (propertyId) =>
-  api.get(`/properties/${propertyId}/relationships`).then((r) => r.data);
-export const fetchRecommendations = (propertyId) =>
-  api.get(`/properties/${propertyId}/recommendations`).then((r) => r.data);
+export const fetchTimeline = (propertyId, investigationId) =>
+  api.get(`/properties/${propertyId}/timeline`, invParams(investigationId)).then((r) => r.data);
+export const fetchRelationships = (propertyId, investigationId) =>
+  api.get(`/properties/${propertyId}/relationships`, invParams(investigationId)).then((r) => r.data);
+export const fetchRecommendations = (propertyId, investigationId) =>
+  api.get(`/properties/${propertyId}/recommendations`, invParams(investigationId)).then((r) => r.data);
 export const updateRecommendation = (id, data) =>
   api.put(`/recommendations/${id}`, data).then((r) => r.data);
 

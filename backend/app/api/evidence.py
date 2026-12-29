@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -46,6 +46,7 @@ def list_all_evidence(
 @router.get("/properties/{property_id}/evidence", response_model=List[EvidenceOut])
 def list_property_evidence(
     property_id: int,
+    investigation_id: Optional[int] = Query(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -53,12 +54,10 @@ def list_property_evidence(
     prop = db.query(Property).filter(Property.id == property_id).first()
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found.")
-    return (
-        db.query(Evidence)
-        .filter(Evidence.property_id == property_id)
-        .order_by(Evidence.id.asc())
-        .all()
-    )
+    q = db.query(Evidence).filter(Evidence.property_id == property_id)
+    if investigation_id is not None:
+        q = q.filter(Evidence.investigation_id == investigation_id)
+    return q.order_by(Evidence.id.asc()).all()
 
 
 @router.post("/properties/{property_id}/evidence", response_model=EvidenceOut, status_code=status.HTTP_201_CREATED)
@@ -81,11 +80,25 @@ async def upload_evidence(
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found.")
 
+    # Validate investigation belongs to the specified property
+    if investigation_id is not None:
+        from app.models import Investigation
+        inv = (
+            db.query(Investigation)
+            .filter(Investigation.id == investigation_id, Investigation.property_id == property_id)
+            .first()
+        )
+        if not inv:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Specified investigation does not belong to this property.",
+            )
+
     stored_filename, abs_path, size, mime_type = await save_upload_file(file, property_id)
 
     # Compute SHA-256 checksum for byte integrity verification & duplicate detection
     import hashlib
-    from app.services.storage import read_stored_bytes
+    from app.services.storage import is_s3_uri, read_stored_bytes
     file_bytes = read_stored_bytes(abs_path)
     checksum = hashlib.sha256(file_bytes).hexdigest()
 
@@ -95,6 +108,12 @@ async def upload_evidence(
         .first()
     )
     if existing_dup:
+        # Clean up newly stored duplicate file so no orphaned files remain
+        if not is_s3_uri(abs_path):
+            try:
+                Path(abs_path).unlink(missing_ok=True)
+            except OSError:
+                pass
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Duplicate file detected: identical content already uploaded as {existing_dup.evidence_code} ({existing_dup.original_filename}).",
@@ -112,8 +131,18 @@ async def upload_evidence(
     clean_date = claimed_event_date.strip() if claimed_event_date and claimed_event_date.strip() else None
     clean_label = date_label.strip() if date_label and date_label.strip() else None
 
-    existing_count = db.query(Evidence).filter(Evidence.property_id == property_id).count()
-    evidence_code = f"E{existing_count + 1:03d}"
+    # Generate collision-safe evidence code from highest existing numeric suffix
+    import re
+    existing_codes = [
+        row.evidence_code for row in db.query(Evidence.evidence_code).filter(Evidence.property_id == property_id).all()
+        if row.evidence_code
+    ]
+    max_num = 0
+    for code in existing_codes:
+        m = re.search(r"(\d+)$", code)
+        if m:
+            max_num = max(max_num, int(m.group(1)))
+    evidence_code = f"E{max_num + 1:03d}"
 
     ev = Evidence(
         evidence_code=evidence_code,

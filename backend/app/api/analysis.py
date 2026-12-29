@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -41,20 +41,36 @@ def _get_property_or_404(db: Session, property_id: int) -> Property:
     return prop
 
 
+def _validate_investigation_belongs_to_property(db: Session, property_id: int, investigation_id: Optional[int]) -> None:
+    if investigation_id is None:
+        return
+    from app.models import Investigation
+    inv = (
+        db.query(Investigation)
+        .filter(Investigation.id == investigation_id, Investigation.property_id == property_id)
+        .first()
+    )
+    if not inv:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Specified investigation does not belong to this property.",
+        )
+
+
 @router.get("/properties/{property_id}/claims", response_model=List[ClaimOut])
 def list_claims(
     property_id: int,
+    investigation_id: Optional[int] = Query(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     assert_property_access(db, user, property_id)
     _get_property_or_404(db, property_id)
-    claims = (
-        db.query(ConditionClaim)
-        .filter(ConditionClaim.property_id == property_id)
-        .order_by(ConditionClaim.id.asc())
-        .all()
-    )
+    _validate_investigation_belongs_to_property(db, property_id, investigation_id)
+    q = db.query(ConditionClaim).filter(ConditionClaim.property_id == property_id)
+    if investigation_id is not None:
+        q = q.filter(ConditionClaim.investigation_id == investigation_id)
+    claims = q.order_by(ConditionClaim.id.asc()).all()
     ev_codes = {
         e.id: (e.evidence_code or f"E{e.id:03d}")
         for e in db.query(Evidence).filter(Evidence.property_id == property_id).all()
@@ -87,12 +103,21 @@ def create_claim(
             detail="Source evidence record not found for this property.",
         )
 
+    effective_inv_id = payload.investigation_id if payload.investigation_id is not None else ev.investigation_id
+    _validate_investigation_belongs_to_property(db, property_id, effective_inv_id)
+    if payload.investigation_id is not None and ev.investigation_id is not None and payload.investigation_id != ev.investigation_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cross-investigation association rejected: source evidence belongs to a different investigation.",
+        )
+
     existing_count = db.query(ConditionClaim).filter(ConditionClaim.property_id == property_id).count()
     claim_code = f"CL{existing_count + 1:03d}"
 
     claim = ConditionClaim(
         claim_code=claim_code,
         property_id=property_id,
+        investigation_id=effective_inv_id,
         source_evidence_id=ev.id,
         claimant=payload.claimant.strip(),
         location=payload.location.strip(),
@@ -201,28 +226,30 @@ def review_claim(
 @router.post("/properties/{property_id}/analyze", response_model=AnalysisRunResponse)
 def analyze_property(
     property_id: int,
+    investigation_id: Optional[int] = Query(None),
     user: User = Depends(require_permission("investigations:analyze")),
     db: Session = Depends(get_db),
 ):
     assert_property_access(db, user, property_id)
     prop = _get_property_or_404(db, property_id)
-    return execute_property_analysis(db, prop, user_id=user.id, user_email=user.email)
+    _validate_investigation_belongs_to_property(db, property_id, investigation_id)
+    return execute_property_analysis(db, prop, investigation_id=investigation_id, user_id=user.id, user_email=user.email)
 
 
 @router.get("/properties/{property_id}/contradictions", response_model=List[ContradictionOut])
 def get_contradictions(
     property_id: int,
+    investigation_id: Optional[int] = Query(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     assert_property_access(db, user, property_id)
     _get_property_or_404(db, property_id)
-    return (
-        db.query(Contradiction)
-        .filter(Contradiction.property_id == property_id)
-        .order_by(Contradiction.id.asc())
-        .all()
-    )
+    _validate_investigation_belongs_to_property(db, property_id, investigation_id)
+    q = db.query(Contradiction).filter(Contradiction.property_id == property_id)
+    if investigation_id is not None:
+        q = q.filter(Contradiction.investigation_id == investigation_id)
+    return q.order_by(Contradiction.id.asc()).all()
 
 
 @router.put("/contradictions/{contradiction_id}/review", response_model=ContradictionOut)
@@ -274,49 +301,49 @@ def review_contradiction(
 @router.get("/properties/{property_id}/timeline", response_model=List[EventOut])
 def get_timeline(
     property_id: int,
+    investigation_id: Optional[int] = Query(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     assert_property_access(db, user, property_id)
     _get_property_or_404(db, property_id)
-    return (
-        db.query(ConditionEvent)
-        .filter(ConditionEvent.property_id == property_id)
-        .order_by(ConditionEvent.is_date_unknown.asc(), ConditionEvent.event_date.asc(), ConditionEvent.id.asc())
-        .all()
-    )
+    _validate_investigation_belongs_to_property(db, property_id, investigation_id)
+    q = db.query(ConditionEvent).filter(ConditionEvent.property_id == property_id)
+    if investigation_id is not None:
+        q = q.filter(ConditionEvent.investigation_id == investigation_id)
+    return q.order_by(ConditionEvent.is_date_unknown.asc(), ConditionEvent.event_date.asc(), ConditionEvent.id.asc()).all()
 
 
 @router.get("/properties/{property_id}/relationships", response_model=List[RelationshipOut])
 def get_relationships(
     property_id: int,
+    investigation_id: Optional[int] = Query(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     assert_property_access(db, user, property_id)
     _get_property_or_404(db, property_id)
-    return (
-        db.query(EvidenceRelationship)
-        .filter(EvidenceRelationship.property_id == property_id)
-        .order_by(EvidenceRelationship.id.asc())
-        .all()
-    )
+    _validate_investigation_belongs_to_property(db, property_id, investigation_id)
+    q = db.query(EvidenceRelationship).filter(EvidenceRelationship.property_id == property_id)
+    if investigation_id is not None:
+        q = q.filter(EvidenceRelationship.investigation_id == investigation_id)
+    return q.order_by(EvidenceRelationship.id.asc()).all()
 
 
 @router.get("/properties/{property_id}/recommendations", response_model=List[RecommendationOut])
 def get_recommendations(
     property_id: int,
+    investigation_id: Optional[int] = Query(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     assert_property_access(db, user, property_id)
     _get_property_or_404(db, property_id)
-    return (
-        db.query(Recommendation)
-        .filter(Recommendation.property_id == property_id)
-        .order_by(Recommendation.id.asc())
-        .all()
-    )
+    _validate_investigation_belongs_to_property(db, property_id, investigation_id)
+    q = db.query(Recommendation).filter(Recommendation.property_id == property_id)
+    if investigation_id is not None:
+        q = q.filter(Recommendation.investigation_id == investigation_id)
+    return q.order_by(Recommendation.id.asc()).all()
 
 
 @router.put("/recommendations/{rec_id}", response_model=RecommendationOut)

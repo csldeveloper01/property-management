@@ -10,12 +10,17 @@ import RegisterPage from "./pages/RegisterPage";
 import Dashboard from "./pages/Dashboard";
 import Properties from "./pages/Properties";
 import PropertyDetails from "./pages/PropertyDetails";
+import Investigations from "./pages/Investigations";
 import EvidenceRepository from "./pages/EvidenceRepository";
 import EvidenceUpload from "./pages/EvidenceUpload";
 import EvidenceAnalysis from "./pages/EvidenceAnalysis";
 import Timeline from "./pages/Timeline";
 import DisputeReports from "./pages/DisputeReports";
+import UserManagement from "./pages/UserManagement";
+import ActivityLogs from "./pages/ActivityLogs";
 import Settings from "./pages/Settings";
+import AccessDeniedPage from "./pages/AccessDeniedPage";
+import NotFoundPage from "./pages/NotFoundPage";
 
 export default function App() {
   return (
@@ -39,15 +44,19 @@ export default function App() {
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/properties" element={<Properties />} />
               <Route path="/properties/:id" element={<PropertyDetails />} />
+              <Route path="/investigations" element={<Investigations />} />
               <Route path="/evidence" element={<EvidenceRepository />} />
               <Route path="/evidence/upload" element={<EvidenceUpload />} />
               <Route path="/analysis" element={<EvidenceAnalysis />} />
               <Route path="/timeline" element={<Timeline />} />
               <Route path="/reports" element={<DisputeReports />} />
+              <Route path="/admin/users" element={<UserManagement />} />
+              <Route path="/activity" element={<ActivityLogs />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/access-denied" element={<AccessDeniedPage />} />
             </Route>
 
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

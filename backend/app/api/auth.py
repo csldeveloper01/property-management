@@ -134,6 +134,37 @@ def list_users(
     return db.query(User).order_by(User.created_at.desc()).all()
 
 
+@router.put("/admin/users/{user_id}", response_model=UserOut)
+def update_user_admin(
+    user_id: int,
+    payload: dict,
+    admin: User = Depends(require_permission("users:manage")),
+    db: Session = Depends(get_db),
+):
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    allowed_roles = {"ADMINISTRATOR", "REVIEWER", "PROPERTY_OWNER", "INSPECTOR", "TENANT"}
+    if "role" in payload and payload["role"] in allowed_roles:
+        target.role = payload["role"]
+    if "is_active" in payload and isinstance(payload["is_active"], bool):
+        target.is_active = payload["is_active"]
+    if "full_name" in payload and isinstance(payload["full_name"], str) and payload["full_name"].strip():
+        target.full_name = payload["full_name"].strip()
+    log_audit(
+        db,
+        action="USER_UPDATED",
+        entity_type="user",
+        entity_id=target.id,
+        user_id=admin.id,
+        user_email=admin.email,
+        message=f"Updated user '{target.email}' (role={target.role}, active={target.is_active}).",
+    )
+    db.commit()
+    db.refresh(target)
+    return target
+
+
 @router.get("/properties/{property_id}/assignments", response_model=List[PropertyAssignmentOut])
 def list_assignments(
     property_id: int,

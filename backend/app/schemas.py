@@ -155,6 +155,7 @@ class EvidenceOut(BaseModel):
     file_path: str
     file_size: int
     mime_type: str
+    sha256_checksum: Optional[str] = None
     evidence_category: str
     source_stakeholder: str
     description: Optional[str] = None

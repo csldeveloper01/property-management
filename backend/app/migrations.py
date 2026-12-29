@@ -31,6 +31,7 @@ def run_schema_upgrades(engine: Engine) -> None:
     _add_column_if_missing(engine, "evidence", "reviewed_by_id", "INTEGER")
     _add_column_if_missing(engine, "evidence", "review_notes", "TEXT")
     _add_column_if_missing(engine, "evidence", "reviewed_at", "DATETIME")
+    _add_column_if_missing(engine, "evidence", "sha256_checksum", "VARCHAR(64)")
 
     # Extraction results
     _add_column_if_missing(engine, "extraction_results", "provider_name", "VARCHAR(120)")

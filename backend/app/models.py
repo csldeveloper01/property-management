@@ -106,6 +106,7 @@ class Evidence(Base):
     file_path = Column(String(1000), nullable=False)
     file_size = Column(Integer, nullable=False, default=0)
     mime_type = Column(String(100), nullable=False)
+    sha256_checksum = Column(String(64), nullable=True, index=True)
     evidence_category = Column(String(100), nullable=False, index=True)
     source_stakeholder = Column(String(100), nullable=False, index=True)
     description = Column(Text, nullable=True)

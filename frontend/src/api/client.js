@@ -41,6 +41,13 @@ export const loginUser = (data) => api.post("/auth/login", data).then((r) => r.d
 export const logoutUser = () => api.post("/auth/logout").then((r) => r.data);
 export const fetchMe = () => api.get("/auth/me").then((r) => r.data);
 export const fetchAdminUsers = () => api.get("/admin/users").then((r) => r.data);
+export const updateAdminUser = (userId, data) => api.put(`/admin/users/${userId}`, data).then((r) => r.data);
+export const fetchPropertyAssignments = (propertyId) =>
+  api.get(`/properties/${propertyId}/assignments`).then((r) => r.data);
+export const assignUserToProperty = (propertyId, data) =>
+  api.post(`/properties/${propertyId}/assignments`, data).then((r) => r.data);
+export const fetchAuditLogs = (limit = 50) =>
+  api.get("/dashboard/audit-logs", { params: { limit } }).then((r) => r.data);
 
 // Dashboard & System
 export const fetchDashboardSummary = () => api.get("/dashboard/summary").then((r) => r.data);

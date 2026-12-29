@@ -5,19 +5,23 @@
 :root {
   --bg-canvas: #f5f7fa;
   --bg-surface: #ffffff;
-  --text-primary: #17243a;
+  --bg-sidebar: #172b45;
+  --text-primary: #1e293b;
   --text-secondary: #64748b;
   --border-color: #e2e8f0;
-  --accent: #2563eb;
+  --brand-primary: #285b91;
+  --brand-accent: #3b82c4;
 }
 
 .dark {
-  --bg-canvas: #101820;
-  --bg-surface: #1b2733;
+  --bg-canvas: #0f172a;
+  --bg-surface: #1e293b;
+  --bg-sidebar: #0b1628;
   --text-primary: #f1f5f9;
-  --text-secondary: #9cafc2;
-  --border-color: #30404f;
-  --accent: #3b82f6;
+  --text-secondary: #94a3b8;
+  --border-color: #334155;
+  --brand-primary: #3b82c4;
+  --brand-accent: #60a5fa;
 }
 
 @layer base {
@@ -25,32 +29,32 @@
     font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    transition: background-color 150ms ease, color 150ms ease;
+    -webkit-font-smoothing: antialiased;
   }
 }
 
 .card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
-  @apply rounded-xl shadow-sm;
+  @apply rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)];
 }
 
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-[#2563EB] dark:bg-[#3B82F6] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#1D4ED8] dark:hover:bg-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 dark:focus:ring-offset-[#101820] disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+  @apply inline-flex items-center justify-center gap-2 rounded-md bg-[#285B91] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#1F4874] focus:outline-none focus:ring-2 focus:ring-[#3B82C4] focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
 }
 
 .btn-secondary {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-[#243342] focus:outline-none focus:ring-2 focus:ring-blue-500/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+  @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700/60 focus:outline-none focus:ring-2 focus:ring-[#3B82C4]/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
 }
 
 .input {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
-  @apply block w-full rounded-lg px-3 py-2 text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:border-[#2563EB] dark:focus:border-[#3B82F6] focus:outline-none focus:ring-1 focus:ring-[#2563EB];
+  @apply block w-full rounded-md px-3 py-2 text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:border-[#285B91] focus:outline-none focus:ring-1 focus:ring-[#285B91];
 }
 
 .label {

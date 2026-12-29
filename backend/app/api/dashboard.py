@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends
+from typing import List
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -12,7 +13,7 @@ from app.models import (
     Recommendation,
     User,
 )
-from app.schemas import DashboardSummary
+from app.schemas import AuditLogOut, DashboardSummary
 from app.security import get_accessible_property_ids, get_current_user
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
@@ -85,3 +86,18 @@ def get_dashboard_summary(
         recent_evidence=recent_evidence,
         recent_activity=recent_activity,
     )
+
+
+@router.get("/audit-logs", response_model=List[AuditLogOut])
+def list_audit_logs(
+    limit: int = Query(50, ge=1, le=200),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    accessible = get_accessible_property_ids(db, user)
+    q = db.query(AuditLog)
+    if accessible is not None:
+        if not accessible:
+            return []
+        q = q.filter(AuditLog.property_id.in_(accessible))
+    return q.order_by(AuditLog.created_at.desc()).limit(limit).all()

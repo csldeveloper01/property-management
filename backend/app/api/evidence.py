@@ -83,6 +83,23 @@ async def upload_evidence(
 
     stored_filename, abs_path, size, mime_type = await save_upload_file(file, property_id)
 
+    # Compute SHA-256 checksum for byte integrity verification & duplicate detection
+    import hashlib
+    from app.services.storage import read_stored_bytes
+    file_bytes = read_stored_bytes(abs_path)
+    checksum = hashlib.sha256(file_bytes).hexdigest()
+
+    existing_dup = (
+        db.query(Evidence)
+        .filter(Evidence.property_id == property_id, Evidence.sha256_checksum == checksum)
+        .first()
+    )
+    if existing_dup:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Duplicate file detected: identical content already uploaded as {existing_dup.evidence_code} ({existing_dup.original_filename}).",
+        )
+
     parsed_tags: List[str] = []
     if tags and tags.strip():
         try:
@@ -108,6 +125,7 @@ async def upload_evidence(
         file_path=abs_path,
         file_size=size,
         mime_type=mime_type,
+        sha256_checksum=checksum,
         evidence_category=evidence_category.strip() or "Other",
         source_stakeholder=source_stakeholder.strip() or "Other",
         description=description.strip() if description and description.strip() else None,

@@ -35,7 +35,13 @@ export default function EvidenceAnalysis() {
   const [graph, setGraph] = useState({ nodes: [], edges: [] });
   const [stages, setStages] = useState([]);
 
-  const [activeTab, setActiveTab] = useState("contradictions");
+  const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "contradictions");
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    if (t && ["contradictions", "graph", "claims", "relationships", "recommendations"].includes(t)) {
+      setActiveTab(t);
+    }
+  }, [searchParams]);
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState("");
